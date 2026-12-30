@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Humvian Music" />
+  <title>Humvian Music</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="humvian-engine.js"></script>
+
+  <style>
+    :root {
+      --bg-main: #0d0d0d;
+      --bg-card: #171717;
+      --bg-elevated: #222222;
+      --accent: #1db954;
+      --accent-hover: #1ed760;
+      --text-main: #ffffff;
+      --text-muted: #b3b3b3;
+      --nav-h: 64px;
+      --mini-h: 60px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: #3a3a3a; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      height: 13px; width: 13px; border-radius: 50%;
+      background: #1db954; margin-top: -4.5px;
+      box-shadow: 0 0 8px rgba(29, 185, 84, 0.7);
+    }
+
+    .glass {
+      background: rgba(14, 14, 14, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .btn-glow {
+      color: #1db954 !important;
+      filter: drop-shadow(0 0 7px rgba(29, 185, 84, 0.85));
+    }
+
+    .mood-pill.active {
+      background: #1db954 !important;
+      color: #000000 !important;
+      border-color: #1db954 !important;
+      font-weight: 700;
+      box-shadow: 0 0 12px rgba(29, 185, 84, 0.45);
+    }
+
+    .lang-pill.selected {
+      background: #1db954 !important;
+      color: #000000 !important;
+      border-color: #1db954 !important;
+      font-weight: 700;
+    }
+
+    .nav-btn.active { color: #1db954 !important; }
+    .nav-btn.active svg { filter: drop-shadow(0 0 6px rgba(29, 185, 84, 0.7)); }
+
+    #bottomNav {
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #miniPlayerBar {
+      bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .page-pad {
+      padding-bottom: calc(var(--nav-h) + var(--mini-h) + 32px + env(safe-area-inset-bottom, 0px));
+    }
+    .player-page-pad {
+      padding-bottom: calc(var(--nav-h) + 32px + env(safe-area-inset-bottom, 0px));
+    }
+
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spin-disc { animation: spinSlow 14s linear infinite; }
+    .spin-paused { animation-play-state: paused; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+
+    .cat-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 92px;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      transition: transform 0.15s ease;
+    }
+    .cat-card:active { transform: scale(0.96); }
+  </style>
+</head>
+<body class="bg-[#0d0d0d] text-white selection:bg-[#1db954] selection:text-black">
+
+  <!-- ===================== PIN LOCK SCREEN (2802) ===================== -->
+  <div id="pinScreen" class="fixed inset-0 z-[100] bg-[#0a0a0a] flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-xs text-center">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#1db954] flex items-center justify-center shadow-[0_0_30px_rgba(29,185,84,0.35)]">
+        <svg class="w-9 h-9 text-black" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
+      </div>
+      <h1 class="text-2xl font-bold tracking-tight">Humvian Music</h1>
+      <p class="text-sm text-[#b3b3b3] mt-1 mb-6">Enter 4-digit access PIN to unlock</p>
+
+      <div id="pinDotsContainer" class="flex items-center justify-center gap-4 mb-6">
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-neutral-600 transition-all"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-neutral-600 transition-all"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-neutral-600 transition-all"></span>
+        <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-neutral-600 transition-all"></span>
+      </div>
+
+      <p id="pinError" class="text-xs text-red-400 h-4 mb-3"></p>
+
+      <div class="grid grid-cols-3 gap-3 max-w-[260px] mx-auto">
+        <button data-key="1" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">1</button>
+        <button data-key="2" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">2</button>
+        <button data-key="3" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">3</button>
+        <button data-key="4" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">4</button>
+        <button data-key="5" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">5</button>
+        <button data-key="6" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">6</button>
+        <button data-key="7" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">7</button>
+        <button data-key="8" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">8</button>
+        <button data-key="9" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">9</button>
+        <button id="pinClearBtn" class="h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xs font-semibold text-[#b3b3b3] uppercase">CLR</button>
+        <button data-key="0" class="pin-key h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 text-xl font-semibold transition">0</button>
+        <button id="pinBackBtn" class="h-14 rounded-2xl bg-[#1c1c1c] active:scale-95 flex items-center justify-center text-[#b3b3b3]" aria-label="Backspace">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><line x1="18" y1="9" x2="12" y2="15"></line><line x1="12" y1="9" x2="18" y2="15"></line></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN 4-PAGE APP SHELL ===================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+
+    <!-- PAGE 1: FULL PLAYER + UP NEXT SMART QUEUE -->
+    <main id="page-player" class="app-page flex-1 w-full max-w-2xl mx-auto px-5 pt-4 player-page-pad">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-[#b3b3b3] font-semibold">Now Playing</div>
+          <div id="playerTimeBadge" class="text-xs font-bold text-[#1db954]">Smart Mix</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="openUploadBtnTop" class="px-3 py-1.5 rounded-full bg-[#1db954] text-black text-xs font-bold active:scale-95 transition">+ Upload</button>
+        </div>
+      </div>
+
+      <!-- Mood Switch Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-2">
+        <button class="mood-pill active shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Auto">Auto Vibe</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Chill">Chill</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Party">Party / DJ</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Sad">Sad / Soul</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Gym">Gym / Bass</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Romantic">Romantic</button>
+        <button class="mood-pill shrink-0 px-3 py-1 rounded-full text-[11px] bg-[#1a1a1a] border border-white/10 text-[#b3b3b3] transition" data-mood="Late Night">Late Night</button>
+      </div>
+
+      <!-- Cover Artwork -->
+      <div class="relative mx-auto w-64 h-64 sm:w-72 sm:h-72 rounded-3xl bg-gradient-to-br from-[#1db954]/25 via-[#181818] to-[#0a0a0a] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.75)] flex items-center justify-center overflow-hidden mb-5">
+        <img id="mainCoverImg" src="" alt="" class="hidden w-full h-full object-cover" />
+        <div id="mainCoverFallback" class="w-24 h-24 rounded-full bg-[#1db954]/15 border border-[#1db954]/40 flex items-center justify-center">
+          <svg class="w-12 h-12 text-[#1db954]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
+        </div>
+      </div>
+
+      <!-- Song Info + Like / Download -->
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="min-w-0 flex-1">
+          <h2 id="mainTrackTitle" class="text-xl sm:text-2xl font-bold truncate">Tap Play to Resume</h2>
+          <p id="mainTrackSubtitle" class="text-xs sm:text-sm text-[#b3b3b3] truncate">Humvian Smart Engine Ready</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="mainDownloadBtn" class="p-2.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-[#b3b3b3] hover:text-[#1db954] transition" title="Save Offline">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          </button>
+          <button id="mainLikeBtn" class="p-2.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-[#b3b3b3] transition" title="Like">
+            <svg id="mainLikeIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Seekbar -->
+      <div class="mb-4">
+        <input id="seekBar" type="range" min="0" max="100" value="0" class="w-full" />
+        <div class="flex justify-between text-[11px] text-[#b3b3b3] mt-1 tabular-nums">
+          <span id="currentTime">0:00</span>
+          <span id="totalTime">0:00</span>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center justify-between px-2 mb-6">
+        <button id="repeatBtn" class="p-2 text-[#b3b3b3] relative transition" title="Repeat">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          <span id="repeatOneBadge" class="hidden absolute top-0 right-0 text-[9px] font-bold bg-[#1db954] text-black rounded-full px-1">1</span>
+        </button>
+
+        <button id="prevBtn" class="p-2 text-white hover:text-[#1db954] transition" title="Previous">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect></svg>
+        </button>
+
+        <button id="playPauseBtn" class="w-16 h-16 rounded-full bg-[#1db954] hover:bg-[#1ed760] text-black flex items-center justify-center shadow-[0_0_25px_rgba(29,185,84,0.45)] active:scale-95 transition" title="Play / Pause">
+          <svg id="playPauseIcon" class="w-7 h-7 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        </button>
+
+        <button id="nextBtn" class="p-2 text-white hover:text-[#1db954] transition" title="Next Suggested Song">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect></svg>
+        </button>
+
+        <button id="refreshQueueBtn" class="p-2 text-[#1db954] hover:scale-110 transition" title="Refresh Smart Queue">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+        </button>
+      </div>
+
+      <!-- UP NEXT SMART QUEUE (Slide down inside Player page) -->
+      <section class="bg-[#161616] border border-white/10 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#1db954]"></span>
+              Up Next (Smart Queue)
+            </h3>
+            <p id="queueSubtitle" class="text-[11px] text-[#b3b3b3]">Next button &amp; auto-play use only this list</p>
+          </div>
+          <span id="queueCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1db954]/15 text-[#1db954]">0</span>
+        </div>
+        <div id="upNextList" class="space-y-1.5">
+          <div class="text-center text-xs text-[#b3b3b3] py-6">Play any song to build your mood-matched queue in 5 seconds.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PAGE 2: MUSIC (Live, Cloud & Spotify-style Category Blocks) -->
+    <main id="page-music" class="app-page hidden flex-1 w-full max-w-2xl mx-auto px-4 pt-5 page-pad">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-bold tracking-tight">Music</h2>
+        <div class="flex bg-[#181818] p-1 rounded-xl border border-white/10">
+          <button id="musicToggleLive" class="px-3 py-1 rounded-lg text-xs font-bold bg-[#1db954] text-black transition">Live</button>
+          <button id="musicToggleCloud" class="px-3 py-1 rounded-lg text-xs font-bold text-[#b3b3b3] transition">Cloud (<span id="cloudCount">0</span>)</button>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex items-center gap-2 mb-4">
+        <input id="musicSearchInput" type="search" placeholder="Search songs, artists, DJ remix..." class="flex-1 bg-[#181818] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#888] focus:outline-none focus:border-[#1db954]" />
+        <button id="musicSearchBtn" class="px-4 py-2.5 rounded-xl bg-[#1db954] text-black text-xs font-bold shrink-0 active:scale-95 transition">Search</button>
+      </div>
+
+      <!-- Live Section -->
+      <div id="musicLiveSection">
+        <div class="text-xs font-semibold text-[#b3b3b3] uppercase tracking-wider mb-2.5">Browse Categories</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5">
+          <button class="cat-card bg-gradient-to-br from-emerald-600 to-green-900" data-query="Top Hindi Bollywood Hits 2026">
+            <span class="text-sm font-bold">Bollywood Hits</span>
+            <span class="text-[10px] text-white/80">Trending 2026</span>
+          </button>
+          <button class="cat-card bg-gradient-to-br from-orange-500 to-amber-900" data-query="Top Punjabi Hits">
+            <span class="text-sm font-bold">Punjabi Beats</span>
+            <span class="text-[10px] text-white/80">Fresh &amp; Loud</span>
+          </button>
+          <button class="cat-card bg-gradient-to-br from-fuchsia-600 to-purple-900" data-query="Bollywood DJ Remix Party Songs">
+            <span class="text-sm font-bold">DJ &amp; Party</span>
+            <span class="text-[10px] text-white/80">High Energy</span>
+          </button>
+          <button class="cat-card bg-gradient-to-br from-sky-600 to-blue-950" data-query="Late Night LoFi Chill Hindi">
+            <span class="text-sm font-bold">Late Night</span>
+            <span class="text-[10px] text-white/80">Lo-Fi &amp; Chill</span>
+          </button>
+          <button class="cat-card bg-gradient-to-br from-rose-600 to-red-950" data-query="Romantic Hindi Songs">
+            <span class="text-sm font-bold">Romantic</span>
+            <span class="text-[10px] text-white/80">Love Vibes</span>
+          </button>
+          <button class="cat-card bg-gradient-to-br from-teal-600 to-slate-900" data-query="Top English Pop Rock Hits">
+            <span class="text-sm font-bold">Pop &amp; Rock</span>
+            <span class="text-[10px] text-white/80">Global Hits</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between mb-2">
+          <h3 id="musicFeedHeading" class="text-sm font-bold">Search / Live Results</h3>
+          <span id="liveCount" class="text-[11px] text-[#b3b3b3]">0 songs</span>
+        </div>
+        <div id="musicLiveList" class="space-y-1.5">
+          <div class="text-center text-xs text-[#b3b3b3] py-10">Tap a category or search to discover songs.</div>
+        </div>
+      </div>
+
+      <!-- Cloud Section -->
+      <div id="musicCloudSection" class="hidden">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold">Google Drive Cloud Songs</h3>
+          <button id="refreshCloudBtn" class="px-3 py-1 rounded-lg bg-[#222] text-xs font-semibold text-[#1db954]">Refresh</button>
+        </div>
+        <div id="musicCloudList" class="space-y-1.5">
+          <div class="text-center text-xs text-[#b3b3b3] py-10">Loading cloud songs...</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- PAGE 3: LIBRARY (Liked, Playlists, Offline, Local) -->
+    <main id="page-library" class="app-page hidden flex-1 w-full max-w-2xl mx-auto px-4 pt-5 page-pad">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-bold tracking-tight">Library</h2>
+        <button id="addLocalLibBtn" class="px-3 py-1.5 rounded-full bg-[#222] hover:bg-[#2c2c2c] text-xs font-bold border border-white/10">+ Local Audio</button>
+        <input id="localFileInput" type="file" accept="audio/*" multiple class="hidden" />
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar mb-4">
+        <button class="lib-tab active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1db954] text-black" data-lib="liked">Liked (<span id="likedCount">0</span>)</button>
+        <button class="lib-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1a1a1a] text-[#b3b3b3]" data-lib="offline">Offline (<span id="offlineCount">0</span>)</button>
+        <button class="lib-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1a1a1a] text-[#b3b3b3]" data-lib="local">Local (<span id="localCount">0</span>)</button>
+        <button class="lib-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1a1a1a] text-[#b3b3b3]" data-lib="playlists">Playlists</button>
+      </div>
+
+      <div id="libraryContent" class="space-y-2">
+        <div class="text-center text-xs text-[#b3b3b3] py-12">Your saved songs will appear here.</div>
+      </div>
+    </main>
+
+    <!-- PAGE 4: SETTINGS & ABOUT -->
+    <main id="page-settings" class="app-page hidden flex-1 w-full max-w-2xl mx-auto px-4 pt-5 page-pad space-y-4">
+      <h2 class="text-2xl font-bold tracking-tight mb-2">Settings</h2>
+
+      <div class="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">Music Languages</div>
+        <div id="languageMultiSelect" class="flex flex-wrap gap-2">
+          <button type="button" class="lang-pill px-3 py-1.5 rounded-full text-xs border border-white/15 bg-[#121212] text-[#b3b3b3]" data-lang="Hindi">Hindi</button>
+          <button type="button" class="lang-pill px-3 py-1.5 rounded-full text-xs border border-white/15 bg-[#121212] text-[#b3b3b3]" data-lang="Punjabi">Punjabi</button>
+          <button type="button" class="lang-pill px-3 py-1.5 rounded-full text-xs border border-white/15 bg-[#121212] text-[#b3b3b3]" data-lang="Urdu">Urdu / Ghazal</button>
+          <button type="button" class="lang-pill px-3 py-1.5 rounded-full text-xs border border-white/15 bg-[#121212] text-[#b3b3b3]" data-lang="English">English</button>
+          <button type="button" class="lang-pill px-3 py-1.5 rounded-full text-xs border border-white/15 bg-[#121212] text-[#b3b3b3]" data-lang="Haryanvi">Haryanvi</button>
+        </div>
+      </div>
+
+      <div class="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">API &amp; Cloud Sync</div>
+        <div>
+          <label class="block text-[11px] text-[#b3b3b3] mb-1">Gemini API Key (Smart Mood Boost)</label>
+          <input id="settingsGeminiKey" type="password" placeholder="Paste Gemini API key..." class="w-full bg-[#101010] border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#1db954]" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-[#b3b3b3] mb-1">Apps Script URL (Cloud Songs)</label>
+          <input id="settingsScriptUrl" type="text" class="w-full bg-[#101010] border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#1db954]" />
+        </div>
+        <button id="saveSettingsBtn" class="w-full py-2.5 rounded-xl bg-[#1db954] text-black text-xs font-bold active:scale-95 transition">Save Settings</button>
+      </div>
+
+      <div class="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">Browser Engine &amp; Cache</div>
+        <p class="text-xs text-[#b3b3b3]">Humvian Engine stores your time-of-day taste profile, skip feedback, and offline songs locally in your browser.</p>
+        <div class="flex gap-2">
+          <button id="clearEngineCacheBtn" class="flex-1 py-2 rounded-xl bg-[#242424] hover:bg-red-500/20 text-red-400 text-xs font-bold border border-white/10">Reset Taste History</button>
+          <button id="lockAppBtn" class="flex-1 py-2 rounded-xl bg-[#242424] text-white text-xs font-bold border border-white/10">Lock App</button>
+        </div>
+      </div>
+
+      <div class="bg-[#171717] border border-white/10 rounded-2xl p-4 text-[11px] text-[#b3b3b3] space-y-1">
+        <div class="font-bold text-white text-xs">About &amp; Credits</div>
+        <p>Humvian Music is built strictly for <span class="text-white font-semibold">personal use only</span>.</p>
+        <p>Live streaming catalog &amp; metadata credits: <span class="text-[#1db954]">JioSaavn</span>.</p>
+      </div>
+    </main>
+
+    <!-- ===================== PERSISTENT 1-LINE MINI PLAYER ===================== -->
+    <div id="miniPlayerBar" class="hidden fixed left-2 right-2 z-40 glass border border-white/15 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] overflow-hidden cursor-pointer">
+      <div class="h-[2px] w-full bg-white/10">
+        <div id="miniProgressBar" class="h-full bg-[#1db954] w-0 transition-all duration-200"></div>
+      </div>
+      <div class="flex items-center justify-between gap-3 px-3 py-2">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <img id="miniCoverImg" src="" alt="" class="hidden w-10 h-10 rounded-lg object-cover shrink-0 bg-[#222]" />
+          <div id="miniCoverFallback" class="w-10 h-10 rounded-lg bg-[#1db954]/20 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#1db954]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div id="miniTitle" class="text-xs font-bold truncate">No song playing</div>
+            <div id="miniArtist" class="text-[10px] text-[#b3b3b3] truncate">Tap to open player</div>
+          </div>
+        </div>
+        <button id="miniPlayPauseBtn" class="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shrink-0 active:scale-95 transition">
+          <svg id="miniPlayPauseIcon" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================== BOTTOM 4-TAB NAVIGATION BAR ===================== -->
+    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-50 glass border-t border-white/10 grid grid-cols-4 items-center">
+      <button class="nav-btn active flex flex-col items-center justify-center gap-1 text-[#b3b3b3]" data-page="player">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon></svg>
+        <span class="text-[10px] font-semibold">Player</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center justify-center gap-1 text-[#b3b3b3]" data-page="music">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        <span class="text-[10px] font-semibold">Music</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center justify-center gap-1 text-[#b3b3b3]" data-page="library">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        <span class="text-[10px] font-semibold">Library</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center justify-center gap-1 text-[#b3b3b3]" data-page="settings">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span class="text-[10px] font-semibold">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Single Shared Audio Element -->
+  <audio id="audioEl" crossorigin="anonymous" preload="metadata"></audio>
+
+  <script>
+    const DEFAULT_PIN = "2802";
+    const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyboWtjf9T9SVFY9XL8bB44t2r8WBC6Bc3v-tRrqTXClsE3AAf9lYzZpFA2NzOOFy1F/exec";
+    const DEFAULT_API_KEY = "AIzaSyBu96LjDSUk2SykMzroth4u9jHLo9Eu1sU";
+    const LIVE_STREAM_API = "https://jiosaavn-api.leoweaveresolutionsinc.workers.dev";
+    const PLAY_SVG = `<polygon points="6 4 20 12 6 20 6 4"></polygon>`;
+    const PAUSE_SVG = `<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>`;
+
+    const state = {
+      activePage: "player",
+      activeLibTab: "liked",
+      activeMood: localStorage.getItem("humvian_mood") || "Auto",
+      languages: JSON.parse(localStorage.getItem("humvian_languages") || '["Hindi","Punjabi"]'),
+      geminiKey: localStorage.getItem("humvian_gemini_key") || "",
+      scriptUrl: localStorage.getItem("humvian_script_url") || DEFAULT_APPS_SCRIPT_URL,
+      likedSongs: JSON.parse(localStorage.getItem("humvian_liked_objs") || "[]"),
+      cloudTracks: [],
+      liveSearchResults: [],
+      offlineTracks: [],
+      localTracks: [],
+      currentSong: null,
+      playHistory: [],
+      repeatMode: 0, // 0 off, 1 one
+      pinBuffer: "",
+      suggestionTimer: null,
+      songStartedAt: 0
+    };
+
+    const audioEl = document.getElementById("audioEl");
+
+    // Initialize separate Recommendation Engine library (humvian-engine.js)
+    const engine = new HumvianEngine({
+      apiBase: LIVE_STREAM_API,
+      getLanguages: () => state.languages,
+      getGeminiKey: () => state.geminiKey,
+      getActiveMood: () => state.activeMood
+    });
+
+    function showToast(msg, type = "info") {
+      const c = document.getElementById("toastContainer");
+      const el = document.createElement("div");
+      const cls = type === "success" ? "bg-[#1db954] text-black" : type === "error" ? "bg-red-500 text-white" : "bg-[#242424] text-white border border-white/15";
+      el.className = `px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xl ${cls}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function decodeHtml(str) {
+      const t = document.createElement("textarea");
+      t.innerHTML = str || "";
+      return t.value;
+    }
+
+    // ===================== NAVIGATION (4 Pages + Persistent Mini Player) =====================
+    function switchPage(page) {
+      state.activePage = page;
+      document.querySelectorAll(".app-page").forEach(p => p.classList.add("hidden"));
+      document.getElementById(`page-${page}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+      updateMiniPlayerVisibility();
+      if (page === "library") renderLibrary();
+    }
+
+    function updateMiniPlayerVisibility() {
+      const mini = document.getElementById("miniPlayerBar");
+      const shouldShow = state.activePage !== "player" && Boolean(state.currentSong);
+      mini.classList.toggle("hidden", !shouldShow);
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchPage(btn.dataset.page)));
+    document.getElementById("miniPlayerBar").addEventListener("click", (e) => {
+      if (e.target.closest("#miniPlayPauseBtn")) return;
+      switchPage("player");
+    });
+
+    // ===================== MEDIA SESSION (LOCK SCREEN & BACKGROUND KEEP-ALIVE) =====================
+    function updateMediaSession(song) {
+      if (!("mediaSession" in navigator) || !song) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: song.title || "Humvian Music",
+          artist: song.artist || "Humvian Music",
+          album: "Humvian Music",
+          artwork: song.cover
+            ? [
+                { src: song.cover, sizes: "96x96", type: "image/jpeg" },
+                { src: song.cover, sizes: "256x256", type: "image/jpeg" },
+                { src: song.cover, sizes: "512x512", type: "image/jpeg" }
+              ]
+            : []
+        });
+        navigator.mediaSession.setActionHandler("play", () => {
+          audioEl.play().then(() => {
+            updatePlayPauseUI(true);
+            navigator.mediaSession.playbackState = "playing";
+          }).catch(() => {});
+        });
+        navigator.mediaSession.setActionHandler("pause", () => {
+          audioEl.pause();
+          navigator.mediaSession.playbackState = "paused";
+        });
+        navigator.mediaSession.setActionHandler("previoustrack", () => playPrevSong());
+        navigator.mediaSession.setActionHandler("nexttrack", () => playNextFromSuggestion());
+        navigator.mediaSession.setActionHandler("seekto", (details) => {
+          if (details.seekTime !== undefined && Number.isFinite(audioEl.duration)) {
+            audioEl.currentTime = details.seekTime;
+          }
+        });
+      } catch (e) {}
+    }
+
+    function updateMediaSessionPosition() {
+      if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+      if (!Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: audioEl.duration,
+          playbackRate: audioEl.playbackRate || 1,
+          position: Math.min(audioEl.currentTime || 0, audioEl.duration)
+        });
+      } catch (e) {}
+    }
+
+    // ===================== QUEUE ISOLATION: START SONG + 5s SMART SUGGESTIONS =====================
+    function startSong(song, addToHistory = true, isBackgroundTransition = false) {
+      if (!song || !song.url) return;
+
+      // Early skip feedback for previous song
+      if (state.currentSong && state.currentSong.id !== song.id) {
+        const listenedSec = (Date.now() - state.songStartedAt) / 1000;
+        if (listenedSec < 15 && listenedSec > 1) {
+          engine.recordFeedback(state.currentSong, "skip_early");
+        }
+        if (addToHistory) state.playHistory.push(state.currentSong);
+      }
+
+      state.currentSong = song;
+      state.songStartedAt = Date.now();
+      engine.recordPlayStart(song);
+
+      audioEl.src = song.url;
+      audioEl.play().then(() => {
+        updatePlayPauseUI(true);
+        updateMediaSession(song);
+        if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+      }).catch(() => updatePlayPauseUI(false));
+
+      // Update Player & Mini-Player UI
+      document.getElementById("mainTrackTitle").textContent = song.title;
+      document.getElementById("mainTrackSubtitle").textContent = song.artist || song.source || "Humvian Music";
+      document.getElementById("miniTitle").textContent = song.title;
+      document.getElementById("miniArtist").textContent = song.artist || "Humvian Music";
+
+      const hasCover = Boolean(song.cover);
+      document.getElementById("mainCoverImg").src = song.cover || "";
+      document.getElementById("mainCoverImg").classList.toggle("hidden", !hasCover);
+      document.getElementById("mainCoverFallback").classList.toggle("hidden", hasCover);
+      document.getElementById("miniCoverImg").src = song.cover || "";
+      document.getElementById("miniCoverImg").classList.toggle("hidden", !hasCover);
+      document.getElementById("miniCoverFallback").classList.toggle("hidden", hasCover);
+
+      updateLikeUI();
+      updateMiniPlayerVisibility();
+
+      // Build/refill queue immediately if low, or after 1.2s for fresh seed
+      if (state.suggestionTimer) clearTimeout(state.suggestionTimer);
+      document.getElementById("queueSubtitle").textContent = `Building ${state.activeMood} queue for "${song.title}"...`;
+      if (isBackgroundTransition && engine.getQueue().length >= 3) {
+        renderUpNextQueue(engine.getQueue());
+      } else {
+        state.suggestionTimer = setTimeout(() => refreshSmartQueue(song), isBackgroundTransition ? 200 : 1200);
+      }
+    }
+
+    async function refreshSmartQueue(seedSong = state.currentSong) {
+      if (!seedSong) return;
+      const likedIds = state.likedSongs.map(x => x.id);
+      const queue = await engine.buildQueueForSong(seedSong, likedIds);
+      renderUpNextQueue(queue);
+    }
+
+    function renderUpNextQueue(queue = engine.getQueue()) {
+      const container = document.getElementById("upNextList");
+      document.getElementById("queueCountBadge").textContent = queue.length;
+      document.getElementById("queueSubtitle").textContent = `${engine.getTimeSlotLabel()} • Mood: ${state.activeMood}`;
+
+      if (!queue.length) {
+        container.innerHTML = `<div class="text-center text-xs text-[#b3b3b3] py-6">No suggestions yet. Tap refresh or play another song.</div>`;
+        return;
+      }
+
+      container.innerHTML = queue.map((s, i) => `
+        <div class="queue-row flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition" data-idx="${i}">
+          ${s.cover ? `<img src="${escapeHtml(s.cover)}" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#222]" />` : `<div class="w-10 h-10 rounded-lg bg-[#222] flex items-center justify-center text-xs text-[#1db954]">${i + 1}</div>`}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold truncate">${escapeHtml(s.title)}</div>
+            <div class="text-[10px] text-[#b3b3b3] truncate">${escapeHtml(s.artist || "")}${s.size ? " • " + s.size : ""}</div>
+          </div>
+          <span class="text-[10px] text-[#1db954] font-bold shrink-0">Play</span>
+        </div>
+      `).join("");
+
+      container.querySelectorAll(".queue-row").forEach(row => {
+        row.addEventListener("click", () => {
+          const idx = Number(row.dataset.idx);
+          const q = engine.getQueue();
+          const picked = q.splice(idx, 1)[0];
+          if (picked) startSong(picked);
+        });
+      });
+    }
+
+    // ALWAYS plays next from suggestionQueue ONLY (direct sync call so background playback doesn't stop)
+    function playNextFromSuggestion(fromEnded = false) {
+      const next = engine.shiftNext();
+      if (next && next.url) {
+        renderUpNextQueue(engine.getQueue());
+        startSong(next, true, Boolean(fromEnded));
+        // Keep queue topped up in background before it runs out
+        if (engine.getQueue().length < 4) {
+          refreshSmartQueue(next);
+        }
+        return;
+      }
+      if (state.currentSong) {
+        refreshSmartQueue(state.currentSong).then(() => {
+          const fresh = engine.shiftNext();
+          if (fresh && fresh.url) {
+            renderUpNextQueue(engine.getQueue());
+            startSong(fresh, true, Boolean(fromEnded));
+          }
+        });
+      }
+    }
+
+    function playPrevSong() {
+      if (audioEl.currentTime > 3) { audioEl.currentTime = 0; return; }
+      const prev = state.playHistory.pop();
+      if (prev) startSong(prev, false);
+    }
+
+    function togglePlayPause() {
+      if (!state.currentSong) {
+        // Smart Resume: Play last played song automatically!
+        const last = engine.getLastPlayedSong();
+        if (last) {
+          showToast(`Resuming: ${last.title}`, "success");
+          startSong(last, false);
+          return;
+        }
+        // If brand new user, start a time-based song
+        showToast("Starting a song for your vibe...", "info");
+        searchLiveSongs(`${engine.getTimeSlotLabel()} ${state.languages[0] || "Hindi"}`, true);
+        return;
+      }
+      if (audioEl.paused) audioEl.play().catch(() => {});
+      else audioEl.pause();
+    }
+
+    function updatePlayPauseUI(isPlaying) {
+      document.getElementById("playPauseIcon").innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
+      document.getElementById("miniPlayPauseIcon").innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
+    }
+
+    // ===================== MUSIC PAGE: SEARCH, CATEGORIES & CLOUD =====================
+    function mapApiSong(song) {
+      const urls = song.downloadUrl || [];
+      const bestAudio = urls[urls.length - 1]?.url || "";
+      if (!bestAudio) return null;
+      const imgs = song.image || [];
+      const bestCover = imgs[imgs.length - 1]?.url || "";
+      const artists = song.artists?.primary?.map(a => a.name).join(", ") || "Unknown Artist";
+      return {
+        id: `live_${song.id}`,
+        rawId: song.id,
+        title: decodeHtml(song.name),
+        artist: decodeHtml(artists),
+        cover: bestCover,
+        size: song.duration ? formatTime(song.duration) : "",
+        source: "live",
+        url: bestAudio
+      };
+    }
+
+    async function searchLiveSongs(query, autoPlayFirst = false) {
+      const q = (query || document.getElementById("musicSearchInput").value.trim() || "Top Hindi Bollywood Hits").trim();
+      const container = document.getElementById("musicLiveList");
+      document.getElementById("musicFeedHeading").textContent = `Results: ${q}`;
+      container.innerHTML = `<div class="text-center text-xs text-[#b3b3b3] py-8">Loading...</div>`;
+
+      try {
+        const res = await fetch(`${LIVE_STREAM_API}/api/search/songs?query=${encodeURIComponent(q)}&limit=20`);
+        const data = await res.json();
+        const mapped = (data?.data?.results || []).map(mapApiSong).filter(Boolean);
+        state.liveSearchResults = mapped;
+        document.getElementById("liveCount").textContent = `${mapped.length} songs`;
+
+        if (!mapped.length) {
+          container.innerHTML = `<div class="text-center text-xs text-[#b3b3b3] py-8">No songs found.</div>`;
+          return;
+        }
+
+        container.innerHTML = mapped.map((s, i) => `
+          <div class="live-row flex items-center gap-3 p-2.5 rounded-xl bg-[#161616] hover:bg-[#222] cursor-pointer transition" data-idx="${i}">
+            ${s.cover ? `<img src="${escapeHtml(s.cover)}" class="w-11 h-11 rounded-lg object-cover shrink-0" />` : `<div class="w-11 h-11 rounded-lg bg-[#222] flex items-center justify-center text-[#1db954]">♪</div>`}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold truncate">${escapeHtml(s.title)}</div>
+              <div class="text-[11px] text-[#b3b3b3] truncate">${escapeHtml(s.artist)}${s.size ? " • " + s.size : ""}</div>
+            </div>
+          </div>
+        `).join("");
+
+        container.querySelectorAll(".live-row").forEach(row => {
+          row.addEventListener("click", () => {
+            const picked = state.liveSearchResults[Number(row.dataset.idx)];
+            if (picked) { startSong(picked); switchPage("player"); }
+          });
+        });
+
+        if (autoPlayFirst && mapped[0]) startSong(mapped[0]);
+      } catch (e) {
+        container.innerHTML = `<div class="text-center text-xs text-red-400 py-8">Connection error.</div>`;
+      }
+    }
+
+    async function fetchCloudTracks() {
+      const container = document.getElementById("musicCloudList");
+      try {
+        const res = await fetch(state.scriptUrl);
+        const data = await res.json();
+        state.cloudTracks = (data.files || []).map(f => ({
+          id: f.id,
+          title: String(f.name || "Untitled").replace(/\.(mp3|wav|m4a|ogg|flac)$/i, "").replace(/[_-]+/g, " "),
+          artist: "Google Drive Cloud",
+          cover: "",
+          source: "cloud",
+          url: `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&key=${DEFAULT_API_KEY}`
+        }));
+        document.getElementById("cloudCount").textContent = state.cloudTracks.length;
+        container.innerHTML = state.cloudTracks.length
+          ? state.cloudTracks.map((s, i) => `
+              <div class="cloud-row flex items-center gap-3 p-2.5 rounded-xl bg-[#161616] hover:bg-[#222] cursor-pointer" data-idx="${i}">
+                <div class="w-10 h-10 rounded-lg bg-[#1db954]/15 text-[#1db954] flex items-center justify-center font-bold text-xs">${i + 1}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold truncate">${escapeHtml(s.title)}</div>
+                  <div class="text-[10px] text-[#b3b3b3]">Cloud Audio</div>
+                </div>
+              </div>`).join("")
+          : `<div class="text-center text-xs text-[#b3b3b3] py-8">No cloud songs found.</div>`;
+
+        container.querySelectorAll(".cloud-row").forEach(row => {
+          row.addEventListener("click", () => {
+            const picked = state.cloudTracks[Number(row.dataset.idx)];
+            if (picked) { startSong(picked); switchPage("player"); }
+          });
+        });
+      } catch (e) {
+        container.innerHTML = `<div class="text-center text-xs text-red-400 py-8">Failed to load cloud tracks.</div>`;
+      }
+    }
+
+    // ===================== OFFLINE (IndexedDB) & LIBRARY =====================
+    const OFFLINE_DB = "HumvianOfflineDB";
+    function openOfflineDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(OFFLINE_DB, 1);
+        req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains("songs")) e.target.result.createObjectStore("songs", { keyPath: "id" }); };
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+
+    async function loadOfflineTracks() {
+      try {
+        const db = await openOfflineDB();
+        const tx = db.transaction("songs", "readonly");
+        const req = tx.objectStore("songs").getAll();
+        req.onsuccess = () => {
+          state.offlineTracks = (req.result || []).map(item => ({
+            id: item.id, title: item.title, artist: item.artist || "Offline", cover: item.cover || "", source: "offline", url: URL.createObjectURL(item.blob)
+          }));
+          document.getElementById("offlineCount").textContent = state.offlineTracks.length;
+          if (state.activePage === "library" && state.activeLibTab === "offline") renderLibrary();
+        };
+      } catch (e) {}
+    }
+
+    async function downloadOffline(song) {
+      if (!song || song.source === "offline") return showToast("Already saved offline", "info");
+      showToast(`Saving offline: ${song.title}`, "info");
+      try {
+        const blob = await (await fetch(song.url)).blob();
+        const db = await openOfflineDB();
+        const tx = db.transaction("songs", "readwrite");
+        tx.objectStore("songs").put({ id: `offline_${song.id}`, title: song.title, artist: song.artist || "", cover: song.cover || "", blob, savedAt: Date.now() });
+        tx.oncomplete = () => { showToast("Saved to Offline Library!", "success"); loadOfflineTracks(); };
+      } catch (e) { showToast("Download failed", "error"); }
+    }
+
+    function updateLikeUI() {
+      const icon = document.getElementById("mainLikeIcon");
+      const liked = state.currentSong && state.likedSongs.some(x => x.id === state.currentSong.id);
+      icon.setAttribute("fill", liked ? "#1db954" : "none");
+      icon.setAttribute("stroke", liked ? "#1db954" : "currentColor");
+      document.getElementById("likedCount").textContent = state.likedSongs.length;
+    }
+
+    function toggleLikeCurrent() {
+      const s = state.currentSong;
+      if (!s) return;
+      const idx = state.likedSongs.findIndex(x => x.id === s.id);
+      if (idx >= 0) {
+        state.likedSongs.splice(idx, 1);
+        engine.recordFeedback(s, "unlike");
+        showToast("Removed from Likes", "info");
+      } else {
+        state.likedSongs.unshift(s);
+        engine.recordFeedback(s, "like");
+        showToast("Added to Liked Songs!", "success");
+      }
+      localStorage.setItem("humvian_liked_objs", JSON.stringify(state.likedSongs));
+      updateLikeUI();
+      if (state.activePage === "library") renderLibrary();
+    }
+
+    function renderLibrary() {
+      document.getElementById("likedCount").textContent = state.likedSongs.length;
+      document.getElementById("offlineCount").textContent = state.offlineTracks.length;
+      document.getElementById("localCount").textContent = state.localTracks.length;
+      const box = document.getElementById("libraryContent");
+
+      if (state.activeLibTab === "playlists") {
+        box.innerHTML = `<div class="bg-[#171717] border border-white/10 rounded-2xl p-4 text-xs text-[#b3b3b3]">Smart playlists auto-generate from your time of day (<b class="text-[#1db954]">${engine.getTimeSlotLabel()}</b>) and Liked Songs.</div>`;
+        return;
+      }
+
+      const list = state.activeLibTab === "liked" ? state.likedSongs : state.activeLibTab === "offline" ? state.offlineTracks : state.localTracks;
+      if (!list.length) {
+        box.innerHTML = `<div class="text-center text-xs text-[#b3b3b3] py-12">No songs in ${state.activeLibTab} yet.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map((s, i) => `
+        <div class="lib-row flex items-center gap-3 p-2.5 rounded-xl bg-[#161616] hover:bg-[#222] cursor-pointer" data-idx="${i}">
+          ${s.cover ? `<img src="${escapeHtml(s.cover)}" class="w-10 h-10 rounded-lg object-cover shrink-0" />` : `<div class="w-10 h-10 rounded-lg bg-[#222] flex items-center justify-center text-[#1db954]">♪</div>`}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold truncate">${escapeHtml(s.title)}</div>
+            <div class="text-[10px] text-[#b3b3b3] truncate">${escapeHtml(s.artist || s.source)}</div>
+          </div>
+        </div>
+      `).join("");
+
+      box.querySelectorAll(".lib-row").forEach(row => {
+        row.addEventListener("click", () => {
+          const picked = list[Number(row.dataset.idx)];
+          if (picked) { startSong(picked); switchPage("player"); }
+        });
+      });
+    }
+
+    // ===================== PIN & EVENTS =====================
+    function updatePinDots() {
+      document.querySelectorAll(".pin-dot").forEach((d, i) => d.classList.toggle("bg-[#1db954]", i < state.pinBuffer.length));
+    }
+    function initApp() {
+      document.getElementById("pinScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+      document.getElementById("playerTimeBadge").textContent = engine.getTimeSlotLabel();
+      document.getElementById("settingsGeminiKey").value = state.geminiKey;
+      document.getElementById("settingsScriptUrl").value = state.scriptUrl;
+      document.querySelectorAll(".lang-pill").forEach(p => p.classList.toggle("selected", state.languages.includes(p.dataset.lang)));
+      document.querySelectorAll(".mood-pill").forEach(p => p.classList.toggle("active", p.dataset.mood === state.activeMood));
+      fetchCloudTracks();
+      loadOfflineTracks();
+      const last = engine.getLastPlayedSong();
+      if (last) {
+        document.getElementById("mainTrackTitle").textContent = last.title;
+        document.getElementById("mainTrackSubtitle").textContent = "Tap Play to resume • " + (last.artist || "");
+      }
+    }
+
+    document.querySelectorAll(".pin-key").forEach(b => b.addEventListener("click", () => {
+      if (state.pinBuffer.length >= 4) return;
+      state.pinBuffer += b.dataset.key; updatePinDots();
+      if (state.pinBuffer.length === 4) {
+        if (state.pinBuffer === DEFAULT_PIN) { localStorage.setItem("humvian_unlocked", "true"); initApp(); }
+        else { state.pinBuffer = ""; updatePinDots(); document.getElementById("pinError").textContent = "Incorrect PIN"; }
+      }
+    }));
+    document.getElementById("pinClearBtn").addEventListener("click", () => { state.pinBuffer = ""; updatePinDots(); });
+    document.getElementById("pinBackBtn").addEventListener("click", () => { state.pinBuffer = state.pinBuffer.slice(0, -1); updatePinDots(); });
+
+    audioEl.addEventListener("play", () => {
+      updatePlayPauseUI(true);
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+    });
+    audioEl.addEventListener("pause", () => {
+      updatePlayPauseUI(false);
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+    });
+    audioEl.addEventListener("ended", () => {
+      if (state.currentSong) engine.recordFeedback(state.currentSong, "complete");
+      if (state.repeatMode === 1) {
+        audioEl.currentTime = 0;
+        audioEl.play().catch(() => {});
+      } else {
+        playNextFromSuggestion(true);
+      }
+    });
+    audioEl.addEventListener("timeupdate", () => {
+      if (!Number.isFinite(audioEl.duration)) return;
+      const pct = (audioEl.currentTime / audioEl.duration) * 100;
+      document.getElementById("seekBar").value = pct;
+      document.getElementById("miniProgressBar").style.width = `${pct}%`;
+      document.getElementById("currentTime").textContent = formatTime(audioEl.currentTime);
+      document.getElementById("totalTime").textContent = formatTime(audioEl.duration);
+      engine.recordPlaybackProgress(state.currentSong, audioEl.currentTime, audioEl.duration);
+      updateMediaSessionPosition();
+    });
+    // Pre-fetch next songs well before current song ends (when < 20s left)
+    let _refilledForSongId = null;
+    audioEl.addEventListener("timeupdate", () => {
+      if (!state.currentSong || !Number.isFinite(audioEl.duration)) return;
+      const remaining = audioEl.duration - audioEl.currentTime;
+      if (remaining > 0 && remaining < 20 && engine.getQueue().length < 3 && _refilledForSongId !== state.currentSong.id) {
+        _refilledForSongId = state.currentSong.id;
+        refreshSmartQueue(state.currentSong);
+      }
+    });
+
+    document.getElementById("playPauseBtn").addEventListener("click", togglePlayPause);
+    document.getElementById("miniPlayPauseBtn").addEventListener("click", (e) => { e.stopPropagation(); togglePlayPause(); });
+    document.getElementById("nextBtn").addEventListener("click", playNextFromSuggestion);
+    document.getElementById("prevBtn").addEventListener("click", playPrevSong);
+    document.getElementById("mainLikeBtn").addEventListener("click", toggleLikeCurrent);
+    document.getElementById("mainDownloadBtn").addEventListener("click", () => downloadOffline(state.currentSong));
+    document.getElementById("refreshQueueBtn").addEventListener("click", () => { showToast("Updating Up Next queue...", "info"); refreshSmartQueue(); });
+    document.getElementById("repeatBtn").addEventListener("click", () => {
+      state.repeatMode = (state.repeatMode + 1) % 2;
+      document.getElementById("repeatBtn").classList.toggle("btn-glow", state.repeatMode === 1);
+      document.getElementById("repeatOneBadge").classList.toggle("hidden", state.repeatMode !== 1);
+    });
+    document.getElementById("seekBar").addEventListener("input", e => {
+      if (Number.isFinite(audioEl.duration)) audioEl.currentTime = (Number(e.target.value) / 100) * audioEl.duration;
+    });
+
+    // Mood Switch pills
+    document.querySelectorAll(".mood-pill").forEach(p => p.addEventListener("click", () => {
+      state.activeMood = p.dataset.mood;
+      localStorage.setItem("humvian_mood", state.activeMood);
+      document.querySelectorAll(".mood-pill").forEach(x => x.classList.toggle("active", x === p));
+      showToast(`Mood switched: ${state.activeMood}`, "success");
+      if (state.currentSong) refreshSmartQueue(state.currentSong);
+    }));
+
+    // Music page toggles & categories
+    document.getElementById("musicToggleLive").addEventListener("click", () => {
+      document.getElementById("musicToggleLive").className = "px-3 py-1 rounded-lg text-xs font-bold bg-[#1db954] text-black";
+      document.getElementById("musicToggleCloud").className = "px-3 py-1 rounded-lg text-xs font-bold text-[#b3b3b3]";
+      document.getElementById("musicLiveSection").classList.remove("hidden");
+      document.getElementById("musicCloudSection").classList.add("hidden");
+    });
+    document.getElementById("musicToggleCloud").addEventListener("click", () => {
+      document.getElementById("musicToggleCloud").className = "px-3 py-1 rounded-lg text-xs font-bold bg-[#1db954] text-black";
+      document.getElementById("musicToggleLive").className = "px-3 py-1 rounded-lg text-xs font-bold text-[#b3b3b3]";
+      document.getElementById("musicCloudSection").classList.remove("hidden");
+      document.getElementById("musicLiveSection").classList.add("hidden");
+    });
+    document.getElementById("musicSearchBtn").addEventListener("click", () => searchLiveSongs());
+    document.getElementById("musicSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") searchLiveSongs(); });
+    document.querySelectorAll(".cat-card").forEach(c => c.addEventListener("click", () => searchLiveSongs(c.dataset.query)));
+    document.getElementById("refreshCloudBtn").addEventListener("click", fetchCloudTracks);
+
+    // Library tabs & Local files
+    document.querySelectorAll(".lib-tab").forEach(t => t.addEventListener("click", () => {
+      state.activeLibTab = t.dataset.lib;
+      document.querySelectorAll(".lib-tab").forEach(x => {
+        x.className = x === t ? "lib-tab active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1db954] text-black" : "lib-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#1a1a1a] text-[#b3b3b3]";
+      });
+      renderLibrary();
+    }));
+    document.getElementById("addLocalLibBtn").addEventListener("click", () => document.getElementById("localFileInput").click());
+    document.getElementById("openUploadBtnTop").addEventListener("click", () => document.getElementById("localFileInput").click());
+    document.getElementById("localFileInput").addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(f => state.localTracks.push({
+        id: "local_" + Date.now() + Math.random().toString(36).slice(2, 6),
+        title: f.name.replace(/\.(mp3|wav|m4a|ogg|flac)$/i, ""),
+        artist: "Local Audio", cover: "", source: "local", url: URL.createObjectURL(f)
+      }));
+      if (files.length) { showToast(`Added ${files.length} local song(s)`, "success"); renderLibrary(); startSong(state.localTracks[state.localTracks.length - 1]); }
+    });
+
+    // Settings
+    document.querySelectorAll(".lang-pill").forEach(p => p.addEventListener("click", () => {
+      const lang = p.dataset.lang;
+      if (state.languages.includes(lang)) { if (state.languages.length > 1) state.languages = state.languages.filter(x => x !== lang); }
+      else state.languages.push(lang);
+      p.classList.toggle("selected", state.languages.includes(lang));
+    }));
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      state.geminiKey = document.getElementById("settingsGeminiKey").value.trim();
+      state.scriptUrl = document.getElementById("settingsScriptUrl").value.trim() || DEFAULT_APPS_SCRIPT_URL;
+      localStorage.setItem("humvian_languages", JSON.stringify(state.languages));
+      localStorage.setItem("humvian_gemini_key", state.geminiKey);
+      localStorage.setItem("humvian_script_url", state.scriptUrl);
+      showToast("Settings saved!", "success");
+      fetchCloudTracks();
+    });
+    document.getElementById("clearEngineCacheBtn").addEventListener("click", () => { engine.clearHistory(); showToast("Taste history cleared", "info"); });
+    document.getElementById("lockAppBtn").addEventListener("click", () => {
+      localStorage.removeItem("humvian_unlocked"); audioEl.pause(); state.pinBuffer = ""; updatePinDots();
+      document.getElementById("appShell").classList.add("hidden"); document.getElementById("pinScreen").classList.remove("hidden");
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      audioEl.volume = 0.9;
+      if (localStorage.getItem("humvian_unlocked") === "true") initApp();
+    });
+  </script>
+</body>
+</html>
