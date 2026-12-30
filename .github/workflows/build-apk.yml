@@ -21,12 +21,14 @@ jobs:
 
       - name: Prepare web files & Capacitor
         run: |
-          mkdir -p www
+          mkdir -p www assets
           cp -r *.html *.js *.css *.png *.jpg *.svg www/ 2>/dev/null || true
+          cp icon.png assets/icon.png
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
           npx cap init "Humvian Music" "com.humvian.music" --web-dir=www
           npx cap add android
+          npx @capacitor/assets generate --android
           npx cap sync android
 
       - name: Build Debug APK
